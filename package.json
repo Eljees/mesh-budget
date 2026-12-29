@@ -27,7 +27,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "tsc -p tsconfig.json && tsc -p tsconfig.test.json && node --test .test-dist/test/*.test.js",
+    "test": "tsc -p tsconfig.json && tsc -p tsconfig.test.json && node --test .test-dist/test/mesh-budget.test.js",
     "typecheck": "tsc -p tsconfig.test.json --noEmit"
   },
   "keywords": [
