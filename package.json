@@ -1,0 +1,55 @@
+{
+  "name": "mesh-budget",
+  "version": "0.1.0",
+  "description": "Engine-agnostic CLI & CI asset linter for Godot, Unity, Blender, and Three.js projects — inspects GLB/GLTF triangles, pivots, PNG VRAM/NPOT, and WAV audio specs with zero runtime dependencies.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "bin": {
+    "mesh-budget": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "action.yml",
+    "scripts/blender_export_check.py",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && tsc -p tsconfig.test.json && node --test .test-dist/test/*.test.js",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit"
+  },
+  "keywords": [
+    "gamedev",
+    "godot",
+    "unity",
+    "blender",
+    "threejs",
+    "glb",
+    "gltf",
+    "asset-linter",
+    "vram",
+    "cli",
+    "ci"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cancixx/mesh-budget.git"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}

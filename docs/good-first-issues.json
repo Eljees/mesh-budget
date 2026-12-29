@@ -1,0 +1,309 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "project": "mesh-budget",
+  "repository": "cancixx/mesh-budget",
+  "version": "0.1.0",
+  "total_issues": 12,
+  "issues": [
+    {
+      "id": "GFI-01",
+      "title": "feat(rules): add `check_pivot_origin` rule for glTF/GLB bounding-box origin alignment",
+      "labels": ["good first issue", "rule", "gltf", "rust"],
+      "difficulty": "beginner",
+      "estimated_effort": "2-3 hours",
+      "category": "mesh-geometry",
+      "summary": "Detect 3D meshes in `.glb`/`.gltf` files whose node origin is far outside or misaligned from their geometry bounding box (e.g., props exported from world-space offsets instead of local `[0, 0, 0]`).",
+      "motivation": "World-space offsets baked into prop origins break snapping, placement, and physics colliders in Godot, Unity, and Three.js.",
+      "proposed_files": [
+        "src/rules/check_pivot_origin.rs",
+        "src/rules/mod.rs",
+        "tests/rules_pivot_origin.rs",
+        "tests/fixtures/"
+      ],
+      "acceptance_criteria": [
+        "Computes axis-aligned bounding box (AABB) from `POSITION` accessors in world/node space.",
+        "Supports configurable mode: `bottom_center` (default for props: `min_y` within tolerance of `0.0`, `center_x`/`center_z` within tolerance) or `bounds_contain_origin`.",
+        "Reads tolerance from `.meshbudget.toml` (`[rules.pivot_origin] max_offset_meters = 0.05`).",
+        "Emits structured diagnostic with node name, computed offset vector `[dx, dy, dz]`, and fix hint (`Apply Location/Transforms in Blender`).",
+        "Includes unit tests covering centered origin (pass), bottom-centered prop (pass), and offset prop (fail)."
+      ],
+      "implementation_hints": [
+        "Use `gltf` crate mesh primitive `reader.read_positions()` to compute min/max bounds without loading textures.",
+        "Handle nodes without meshes gracefully (skip empty transform/camera/light nodes)."
+      ]
+    },
+    {
+      "id": "GFI-02",
+      "title": "feat(rules): add `check_non_uniform_scale` and negative-determinant (flipped normals) check",
+      "labels": ["good first issue", "rule", "gltf", "rust"],
+      "difficulty": "beginner",
+      "estimated_effort": "2-3 hours",
+      "category": "mesh-geometry",
+      "summary": "Flag glTF/GLB nodes that carry unapplied scale (`scale != [1, 1, 1]`), non-uniform scaling, or negative scale determinants that invert face winding and normals.",
+      "motivation": "Unapplied or negative node scales cause skewed physics colliders, broken normal maps, and inside-out rendering in game engines.",
+      "proposed_files": [
+        "src/rules/check_non_uniform_scale.rs",
+        "src/rules/mod.rs",
+        "tests/rules_scale.rs"
+      ],
+      "acceptance_criteria": [
+        "Inspects each node's transform (`transform().decomposed()` for TRS or 4x4 matrix determinant).",
+        "Emits `warning` for non-unit scale beyond epsilon (`1e-4`), and `error` when determinant `< 0.0` (mirrored/inverted geometry) or non-uniform scale exceeds `max_aspect_ratio`.",
+        "Supports `allow_uniform_scale = true` config flag for projects that intentionally scale root prefabs uniformly.",
+        "Unit tests cover identity transform, uniform scale, non-uniform scale, and negative X scale (`[-1, 1, 1]`)."
+      ],
+      "implementation_hints": [
+        "`gltf::scene::Transform::decomposed()` returns `(translation, rotation, scale)` directly.",
+        "Check `scale[0] * scale[1] * scale[2] < 0.0` for reflection/inverted winding detection."
+      ]
+    },
+    {
+      "id": "GFI-03",
+      "title": "feat(rules): add `check_power_of_two_textures` with UI path exemption",
+      "labels": ["good first issue", "rule", "textures", "rust"],
+      "difficulty": "beginner",
+      "estimated_effort": "2 hours",
+      "category": "textures",
+      "summary": "Validate that standalone `.png`/`.jpg`/`.webp` textures and embedded glTF images use power-of-two (POT) dimensions (`2^n`), with glob exclusions for UI/sprite atlases.",
+      "motivation": "Non-POT textures cannot use hardware block compression (BCn/ETC2/ASTC) or mipmapping cleanly, spiking mobile VRAM and bandwidth.",
+      "proposed_files": [
+        "src/rules/check_power_of_two.rs",
+        "src/rules/mod.rs",
+        "tests/rules_pot.rs"
+      ],
+      "acceptance_criteria": [
+        "Uses fast header-only image dimension inspection (e.g., `imagesize` or `image::image_dimensions`) without decoding full pixel buffers.",
+        "Checks both standalone image files and embedded glTF bufferView/base64 images.",
+        "Supports `exclude_globs = [\"**/ui/**\", \"**/icons/**\"]` and `max_dimension = 4096` in `.meshbudget.toml`.",
+        "Diagnostic message suggests nearest power-of-two target dimensions (e.g. `1000x1000 -> 1024x1024`)."
+      ],
+      "implementation_hints": [
+        "Check power-of-two in O(1) via `n > 0 && (n & (n - 1)) == 0`.",
+        "Parse PNG/JPEG headers only so scanning thousands of textures completes in milliseconds."
+      ]
+    },
+    {
+      "id": "GFI-04",
+      "title": "feat(rules): add `check_audio_mono_3d` WAV header linter for 3D spatial audio assets",
+      "labels": ["good first issue", "rule", "audio", "rust"],
+      "difficulty": "beginner",
+      "estimated_effort": "2-3 hours",
+      "category": "audio",
+      "summary": "Inspect `.wav` RIFF/fmt headers to flag stereo (2+ channel) files in 3D spatial SFX directories and warn on oversized sample rates (>48 kHz) or 32-bit float masters.",
+      "motivation": "Spatialized 3D audio sources silently drop or fold down stereo channels at runtime while wasting 2x memory and streaming bandwidth.",
+      "proposed_files": [
+        "src/rules/check_audio_mono_3d.rs",
+        "src/rules/mod.rs",
+        "tests/rules_audio.rs"
+      ],
+      "acceptance_criteria": [
+        "Parses `.wav` RIFF header (`channels`, `sample_rate`, `bits_per_sample`) with zero external heavy audio decoder dependencies.",
+        "Applies `require_mono` to configurable path globs (default `[\"**/sfx/**\", \"**/3d/**\"]`) while allowing stereo in `music/` or `ambience/`.",
+        "Flags sample rates above `max_sample_rate` (default `48000`) and bit depths above `max_bit_depth` (default `24`).",
+        "Tests include synthetic minimal 44-byte WAV byte fixtures for mono 48kHz/16-bit (pass), stereo SFX (fail), and 96kHz/32-bit (warn)."
+      ],
+      "implementation_hints": [
+        "Walk RIFF subchunks safely instead of hardcoding byte offset 22 in case a `JUNK` or `bext` chunk precedes `fmt `.",
+        "Construct test WAV fixtures programmatically in Rust test helpers so no large binary blobs are committed."
+      ]
+    },
+    {
+      "id": "GFI-05",
+      "title": "feat(rules): add `check_uv_bounds` to detect missing UVs, NaNs, and out-of-range TEXCOORD_0",
+      "labels": ["good first issue", "rule", "gltf", "rust"],
+      "difficulty": "beginner",
+      "estimated_effort": "2-3 hours",
+      "category": "mesh-geometry",
+      "summary": "Validate `TEXCOORD_0` attributes on glTF primitives that reference textured materials: catch missing UV channels, NaN/Inf coordinates, and unintended out-of-[0, 1] UVs.",
+      "motivation": "Missing or corrupted UVs cause stretched/solid-color materials, and stray UVs outside `[0, 1]` break texture atlases and lightmap baking.",
+      "proposed_files": [
+        "src/rules/check_uv_bounds.rs",
+        "src/rules/mod.rs",
+        "tests/rules_uv_bounds.rs"
+      ],
+      "acceptance_criteria": [
+        "Flags primitives with a textured material (`base_color_texture`, `normal_texture`, etc.) that lack `TEXCOORD_0`.",
+        "Scans UV values for `NaN`/`Infinity` (always `error`).",
+        "Reports percentage of UVs outside `[-margin, 1 + margin]` unless material sampler wrap mode is `Repeat`/`MirroredRepeat` and `allow_tiling = true`.",
+        "Includes unit tests for clean UVs, missing `TEXCOORD_0` on textured mesh, NaN UV, and out-of-bounds UV."
+      ],
+      "implementation_hints": [
+        "Use `primitive.reader(|buf| ...).read_tex_coords(0).map(|iter| iter.into_f32())` from the `gltf` crate.",
+        "Check `material.pbr_metallic_roughness().base_color_texture()` and `normal_texture()` to avoid false positives on untextured vertex-color meshes."
+      ]
+    },
+    {
+      "id": "GFI-06",
+      "title": "feat(rules): add `check_missing_lods` for high-polygon meshes",
+      "labels": ["good first issue", "rule", "performance", "rust"],
+      "difficulty": "beginner",
+      "estimated_effort": "2-3 hours",
+      "category": "mesh-geometry",
+      "summary": "Warn or fail when a mesh exceeding a configurable triangle threshold (e.g., >5,000 triangles) has neither sibling LOD files (`_LOD1`/`_lod1`) nor the `MSFT_lod` glTF extension.",
+      "motivation": "Shipping high-poly hero props without LODs tanks frame times on mid-range GPUs, Steam Deck, and mobile devices.",
+      "proposed_files": [
+        "src/rules/check_missing_lods.rs",
+        "src/rules/mod.rs",
+        "tests/rules_lods.rs"
+      ],
+      "acceptance_criteria": [
+        "Counts total triangles per mesh asset (`indices / 3`, or `positions / 3` for non-indexed primitives).",
+        "When triangles > `lod_required_above_tris` (default `5000`), checks for sibling LOD naming patterns (`*_LOD1.*`, `*_lod1.*`) in the same directory or `MSFT_lod` nodes in glTF JSON.",
+        "Skips assets that are themselves `_LOD1`/`_LOD2`/`_LOD3` files.",
+        "Unit tests cover low-poly mesh (pass), high-poly without LOD (fail), high-poly with sibling `_LOD1.glb` (pass), and `_LOD2.glb` itself (skipped)."
+      ],
+      "implementation_hints": [
+        "Expose configurable `lod_suffix_patterns` in `.meshbudget.toml` for teams using `_lod1`, `-LOD1`, or `_L1`."
+      ]
+    },
+    {
+      "id": "GFI-07",
+      "title": "feat(cli): add `--format sarif` (SARIF v2.1.0) reporter for GitHub Code Scanning",
+      "labels": ["good first issue", "cli", "ci-integration", "rust"],
+      "difficulty": "beginner",
+      "estimated_effort": "3 hours",
+      "category": "reporting",
+      "summary": "Add SARIF 2.1.0 output format (`mesh-budget check --format sarif`) so teams can upload asset lint findings directly to GitHub Security / PR inline annotations.",
+      "motivation": "GitHub Actions users get inline file annotations and Security tab tracking for free when a CLI outputs standard SARIF JSON.",
+      "proposed_files": [
+        "src/reporters/sarif.rs",
+        "src/reporters/mod.rs",
+        "src/cli.rs",
+        "tests/reporter_sarif.rs"
+      ],
+      "acceptance_criteria": [
+        "Produces valid SARIF v2.1.0 JSON (`$schema`, `version: \"2.1.0\"`, `runs[0].tool.driver`, `runs[0].results`).",
+        "Maps `error`/`warning`/`info` severities to SARIF `error`/`warning`/`note` levels.",
+        "Normalizes artifact URIs to forward-slash relative paths (important on Windows).",
+        "Tests validate generated JSON structure, rule deduplication in `driver.rules`, and empty-findings output."
+      ],
+      "implementation_hints": [
+        "Keep SARIF serialization via `serde`/`serde_json` structs directly—no heavy extra SARIF dependency needed.",
+        "Deduplicate `driver.rules` by `rule_id` and link each result via `ruleIndex`."
+      ]
+    },
+    {
+      "id": "GFI-08",
+      "title": "feat(cli): add `mesh-budget init --preset <target>` config generator",
+      "labels": ["good first issue", "cli", "dx", "rust"],
+      "difficulty": "beginner",
+      "estimated_effort": "2 hours",
+      "category": "cli-ux",
+      "summary": "Implement `mesh-budget init --preset <mobile|pc|webxr|godot-3d|unity-urp>` to scaffold a documented `.meshbudget.toml` tailored to the user's target platform.",
+      "motivation": "New users shouldn't have to guess polygon, texture size, or VRAM thresholds; opinionated presets turn setup into a 5-second command.",
+      "proposed_files": [
+        "src/commands/init.rs",
+        "src/presets.rs",
+        "src/cli.rs",
+        "tests/cli_init.rs"
+      ],
+      "acceptance_criteria": [
+        "Supports `--preset` values: `mobile`, `pc`, `webxr`, `godot-3d`, `unity-urp` (defaults to `pc`).",
+        "Refuses to overwrite an existing `.meshbudget.toml` unless `--force` is passed, exiting non-zero with a clear message.",
+        "Generated TOML parses cleanly with the project's own `Config::from_file` loader (round-trip tested in CI).",
+        "Includes inline comments explaining each budget threshold."
+      ],
+      "implementation_hints": [
+        "Store preset templates as `const` strings or `include_str!` TOML files and verify every preset parses in `cargo test`."
+      ]
+    },
+    {
+      "id": "GFI-09",
+      "title": "feat(integrations): parse Godot `.import` sidecars to catch uncompressed VRAM textures and missing mipmaps",
+      "labels": ["help wanted", "godot", "textures", "rust"],
+      "difficulty": "intermediate",
+      "estimated_effort": "4-5 hours",
+      "category": "engine-integration",
+      "summary": "Add a Godot pipeline rule (`check_godot_import`) that reads `<asset>.import` INI-style sidecar files to flag 3D textures using `Lossless`/`Uncompressed` modes or `mipmaps/generate=false`.",
+      "motivation": "In Godot 4, a single 2K texture left on Lossless (`compress/mode=0`) or without mipmaps causes massive VRAM bloat and shimmering in 3D scenes.",
+      "proposed_files": [
+        "src/rules/check_godot_import.rs",
+        "src/parsers/godot_import.rs",
+        "tests/rules_godot_import.rs"
+      ],
+      "acceptance_criteria": [
+        "Auto-activates when `project.godot` exists or `--engine godot` / config rule is enabled.",
+        "Parses `[remap]` and `[params]` sections of `.import` files without failing on Godot-specific types (`Vector2(...)`, `Color(...)`).",
+        "Flags `compress/mode=0` (Lossless) or `compress/mode=1` (Lossy) on textures larger than `512x512` outside UI paths, recommending `compress/mode=2` (VRAM Compressed).",
+        "Flags `mipmaps/generate=false` on 3D textures outside UI/2D directories.",
+        "Tests cover valid VRAM-compressed `.import`, uncompressed 2K `.import`, UI-exempt `.import`, and missing `.import` warning."
+      ],
+      "implementation_hints": [
+        "Write a lightweight line-based `[section]` + `key=value` parser tailored to Godot ConfigFile syntax rather than a strict `.ini` crate that rejects quotes/constructors."
+      ]
+    },
+    {
+      "id": "GFI-10",
+      "title": "feat(integrations): parse Unity `.meta` sidecars for `isReadable` memory waste and oversized `maxTextureSize`",
+      "labels": ["help wanted", "unity", "textures", "rust"],
+      "difficulty": "intermediate",
+      "estimated_effort": "4-5 hours",
+      "category": "engine-integration",
+      "summary": "Add a Unity pipeline rule (`check_unity_meta`) that inspects `.png.meta`/`.glb.meta`/`.fbx.meta` YAML sidecars to catch Read/Write Enabled (`isReadable: 1`) and `maxTextureSize > 2048`.",
+      "motivation": "Leaving `Read/Write Enabled` checked on Unity textures and meshes doubles runtime RAM/VRAM usage because Unity keeps an extra CPU copy in memory.",
+      "proposed_files": [
+        "src/rules/check_unity_meta.rs",
+        "src/parsers/unity_meta.rs",
+        "tests/rules_unity_meta.rs"
+      ],
+      "acceptance_criteria": [
+        "Auto-activates when `ProjectSettings/ProjectVersion.txt` exists or `--engine unity` / rule is enabled.",
+        "Detects `TextureImporter` with `isReadable: 1` and `ModelImporter` with `isReadable: 1` (unless path matches an allowlist glob).",
+        "Flags `TextureImporter` `maxTextureSize` exceeding configured budget (default `2048`) and `meshCompression: 0` on large models.",
+        "Includes unit tests with realistic Unity `.meta` fixtures for `TextureImporter` and `ModelImporter`."
+      ],
+      "implementation_hints": [
+        "Unity `.meta` files are small, predictable YAML files; you can either use `serde_yaml` (or `serde_yml`) or extract the specific importer keys cleanly while preserving line numbers."
+      ]
+    },
+    {
+      "id": "GFI-11",
+      "title": "feat(rules): add `check_vram_budget` estimating BC7/ASTC/ETC2 texture + mesh buffer VRAM footprint",
+      "labels": ["help wanted", "rule", "performance", "rust"],
+      "difficulty": "intermediate",
+      "estimated_effort": "4-6 hours",
+      "category": "performance",
+      "summary": "Estimate total GPU memory footprint per asset (textures with mipmap 1.33x multiplier under target compression format + vertex/index buffers) and enforce per-asset and project-wide VRAM limits.",
+      "motivation": "File size on disk (`.png`/`.glb` compressed) hides true GPU VRAM consumption—a 300 KB compressed PNG can expand to 21.3 MB RGBA8 in VRAM.",
+      "proposed_files": [
+        "src/rules/check_vram_budget.rs",
+        "src/metrics/vram.rs",
+        "tests/rules_vram.rs"
+      ],
+      "acceptance_criteria": [
+        "Calculates texture VRAM accurately for `rgba8` (4 B/px), `bc7`/`astc_4x4` (1 B/px), `bc1`/`etc2_rgb` (0.5 B/px), applying `* 4/3` when mipmaps are enabled.",
+        "Calculates glTF mesh VRAM from vertex attribute byte strides (`POSITION`, `NORMAL`, `TANGENT`, `TEXCOORD_0`, `JOINTS_0`, `WEIGHTS_0`) + index buffer size.",
+        "Reports human-readable breakdown in `--verbose` / JSON output and fails when exceeding `max_asset_vram_mb` or `max_total_vram_mb`.",
+        "Unit tests verify exact byte math for 2048x2048 RGBA8 vs BC7 with/without mipmaps and indexed meshes."
+      ],
+      "implementation_hints": [
+        "Keep VRAM formulas pure and deterministic in `src/metrics/vram.rs` so reporters and rules share the exact same numbers."
+      ]
+    },
+    {
+      "id": "GFI-12",
+      "title": "feat(cli): add `--base <git-ref>` diff-budget mode for PR CI regressions",
+      "labels": ["help wanted", "cli", "ci-integration", "git", "rust"],
+      "difficulty": "intermediate",
+      "estimated_effort": "5-6 hours",
+      "category": "ci-integration",
+      "summary": "Add `mesh-budget check --base origin/main` so CI lints only added/modified assets in a PR and reports triangle/VRAM delta vs. the base branch.",
+      "motivation": "Large legacy game repos cannot fix 2,000 old assets on day one; diff mode lets teams enforce strict budgets on every new/edited asset immediately.",
+      "proposed_files": [
+        "src/git/diff.rs",
+        "src/commands/check.rs",
+        "src/cli.rs",
+        "tests/cli_diff_mode.rs"
+      ],
+      "acceptance_criteria": [
+        "Shells out cleanly to `git diff --name-status --diff-filter=AM <base>...HEAD` (with graceful error if `git` is missing or not a git repo).",
+        "Lints only Added (`A`) and Modified (`M`) files matching supported asset extensions.",
+        "For Modified files, optionally computes triangle & estimated VRAM delta (`+14,200 tris, +8.4 MB VRAM`) by comparing against `git show <base>:<path>` in memory/tempdir.",
+        "Integration test creates a temporary git repo with a base commit and feature commit, verifying only changed assets are checked and delta is reported."
+      ],
+      "implementation_hints": [
+        "Use `std::process::Command::new(\"git\")` rather than linking `libgit2` to keep cross-platform builds fast and zero-C-dependency."
+      ]
+    }
+  ]
+}

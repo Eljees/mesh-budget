@@ -1,0 +1,66 @@
+name: 'mesh-budget Asset Linter'
+description: 'Lint GLB/GLTF triangles & pivots, PNG/JPG/WebP VRAM & power-of-two dimensions, and WAV audio specs in CI.'
+branding:
+  icon: 'box'
+  color: 'blue'
+
+inputs:
+  path:
+    description: 'Asset directory or file to scan'
+    required: false
+    default: '.'
+  config:
+    description: 'Optional path to .mesh-budget.toml'
+    required: false
+    default: ''
+  format:
+    description: 'Output format: text, json, or github'
+    required: false
+    default: 'github'
+  max-tris:
+    description: 'Override maximum triangle count per mesh'
+    required: false
+    default: ''
+  max-pivot-offset:
+    description: 'Override maximum root pivot offset in meters'
+    required: false
+    default: ''
+  max-tex-vram-mb:
+    description: 'Override maximum VRAM MB per texture'
+    required: false
+    default: ''
+  max-vram-mb:
+    description: 'Override maximum total VRAM MB'
+    required: false
+    default: ''
+  pow2:
+    description: 'Require power-of-two textures (true/false)'
+    required: false
+    default: ''
+  mono:
+    description: 'Require mono WAV audio (true/false)'
+    required: false
+    default: ''
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Run mesh-budget
+      shell: bash
+      run: |
+        ARGS=("check" "${{ inputs.path }}" "--format" "${{ inputs.format }}")
+        if [ -n "${{ inputs.config }}" ]; then ARGS+=("--config" "${{ inputs.config }}"); fi
+        if [ -n "${{ inputs.max-tris }}" ]; then ARGS+=("--max-tris" "${{ inputs.max-tris }}"); fi
+        if [ -n "${{ inputs.max-pivot-offset }}" ]; then ARGS+=("--max-pivot-offset" "${{ inputs.max-pivot-offset }}"); fi
+        if [ -n "${{ inputs.max-tex-vram-mb }}" ]; then ARGS+=("--max-tex-vram-mb" "${{ inputs.max-tex-vram-mb }}"); fi
+        if [ -n "${{ inputs.max-vram-mb }}" ]; then ARGS+=("--max-vram-mb" "${{ inputs.max-vram-mb }}"); fi
+        if [ "${{ inputs.pow2 }}" = "true" ]; then ARGS+=("--pow2"); fi
+        if [ "${{ inputs.pow2 }}" = "false" ]; then ARGS+=("--no-pow2"); fi
+        if [ "${{ inputs.mono }}" = "true" ]; then ARGS+=("--mono"); fi
+        if [ "${{ inputs.mono }}" = "false" ]; then ARGS+=("--no-mono"); fi
+
+        if [ -f "${{ github.action_path }}/dist/cli.js" ]; then
+          node "${{ github.action_path }}/dist/cli.js" "${ARGS[@]}"
+        else
+          npx --yes mesh-budget "${ARGS[@]}"
+        fi
