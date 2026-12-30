@@ -1,4 +1,5 @@
 import type { AssetReport, BudgetConfig, Finding } from '../types.js';
+import { checkNodeScale } from '../rules/node-scale.js';
 import { evaluateImageFindings, parseImageBuffer } from './image.js';
 
 const GLB_MAGIC = 0x46546c67; // "glTF" little-endian
@@ -25,6 +26,7 @@ interface GltfNode {
   children?: number[];
   translation?: [number, number, number];
   matrix?: number[];
+  scale?: [number, number, number];
 }
 
 interface GltfScene {
@@ -61,6 +63,7 @@ export interface GltfParsed {
   worstPivotNodeName?: string;
   embeddedVramMb: number;
   embeddedImageFindings: Finding[];
+  scaleFindings?: Finding[];
 }
 
 function extractGlbChunks(buf: Buffer): { json: GltfDocument; bin?: Buffer } {
@@ -245,6 +248,7 @@ export function parseGltfBuffer(
     worstPivotNodeName,
     embeddedVramMb,
     embeddedImageFindings,
+    ...(config.mesh.check_non_uniform_scale ? { scaleFindings: checkNodeScale(nodes, config.mesh) } : {}),
   };
 }
 
@@ -275,6 +279,7 @@ export function lintGltfBuffer(
       });
     }
 
+    if (parsed.scaleFindings) findings.push(...parsed.scaleFindings);
     findings.push(...parsed.embeddedImageFindings);
 
     return {

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Opt-in `mesh/non-uniform-scale` rule for node transforms in GLB and glTF, with CLI and TOML settings.
+
 ### Planned
 - Godot `.tscn`/`.tres` and Unity `.meta` import validation rules
 - SARIF and HTML report output formats for CI workflows

@@ -8,6 +8,9 @@ export const DEFAULT_CONFIG: BudgetConfig = {
   mesh: {
     max_triangles: 15000,
     max_pivot_offset: 0.01,
+    check_non_uniform_scale: false,
+    allow_uniform_scale: false,
+    max_aspect_ratio: 2,
   },
   texture: {
     require_power_of_two: true,
@@ -24,6 +27,9 @@ export const DEFAULT_CONFIG: BudgetConfig = {
 export interface ConfigOverrides {
   maxTris?: number;
   maxPivotOffset?: number;
+  checkScale?: boolean;
+  allowUniformScale?: boolean;
+  maxAspectRatio?: number;
   pow2?: boolean;
   maxTexVramMb?: number;
   maxVramMb?: number;
@@ -144,6 +150,9 @@ export function loadConfig(options: {
     if (toml.mesh) {
       if (typeof toml.mesh.max_triangles === 'number') config.mesh.max_triangles = toml.mesh.max_triangles;
       if (typeof toml.mesh.max_pivot_offset === 'number') config.mesh.max_pivot_offset = toml.mesh.max_pivot_offset;
+      if (typeof toml.mesh.check_non_uniform_scale === 'boolean') config.mesh.check_non_uniform_scale = toml.mesh.check_non_uniform_scale;
+      if (typeof toml.mesh.allow_uniform_scale === 'boolean') config.mesh.allow_uniform_scale = toml.mesh.allow_uniform_scale;
+      if (typeof toml.mesh.max_aspect_ratio === 'number') config.mesh.max_aspect_ratio = toml.mesh.max_aspect_ratio;
     }
     if (toml.texture) {
       if (typeof toml.texture.require_power_of_two === 'boolean') {
@@ -167,6 +176,9 @@ export function loadConfig(options: {
   if (ov) {
     if (ov.maxTris !== undefined) config.mesh.max_triangles = ov.maxTris;
     if (ov.maxPivotOffset !== undefined) config.mesh.max_pivot_offset = ov.maxPivotOffset;
+    if (ov.checkScale !== undefined) config.mesh.check_non_uniform_scale = ov.checkScale;
+    if (ov.allowUniformScale !== undefined) config.mesh.allow_uniform_scale = ov.allowUniformScale;
+    if (ov.maxAspectRatio !== undefined) config.mesh.max_aspect_ratio = ov.maxAspectRatio;
     if (ov.pow2 !== undefined) config.texture.require_power_of_two = ov.pow2;
     if (ov.maxTexVramMb !== undefined) config.texture.max_vram_mb_per_asset = ov.maxTexVramMb;
     if (ov.maxVramMb !== undefined) config.texture.max_total_vram_mb = ov.maxVramMb;
@@ -175,6 +187,9 @@ export function loadConfig(options: {
     if (ov.mono !== undefined) config.audio.require_mono = ov.mono;
   }
 
+  if (config.mesh.max_aspect_ratio !== undefined && config.mesh.max_aspect_ratio < 1) {
+    throw new Error('max_aspect_ratio must be at least 1');
+  }
   return config;
 }
 
@@ -217,6 +232,15 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
         break;
       case '--max-pivot-offset':
         overrides.maxPivotOffset = parseNumberFlag(arg, argv[++idx]);
+        break;
+      case '--check-scale':
+        overrides.checkScale = true;
+        break;
+      case '--allow-uniform-scale':
+        overrides.allowUniformScale = true;
+        break;
+      case '--max-aspect-ratio':
+        overrides.maxAspectRatio = parseNumberFlag(arg, argv[++idx]);
         break;
       case '--pow2':
         overrides.pow2 = true;
