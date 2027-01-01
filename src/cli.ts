@@ -18,6 +18,7 @@ Options:
   --check-scale              Check local scale and mirrored transforms on all mesh nodes
   --allow-uniform-scale      Allow uniform scale in scale checks
   --max-aspect-ratio <n>     Maximum ratio between node scale axes (default: 2)
+  --lod-required-above-tris <n>  Min triangles to require sibling LODs (default: 5000)
   --pow2 / --no-pow2         Require power-of-two texture dimensions (default: true)
   --max-tex-vram-mb <mb>     Max estimated VRAM MB per texture (default: 4.0)
   --max-vram-mb <mb>         Max total estimated texture VRAM MB (default: 64.0)

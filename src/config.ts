@@ -11,6 +11,7 @@ export const DEFAULT_CONFIG: BudgetConfig = {
     check_non_uniform_scale: false,
     allow_uniform_scale: false,
     max_aspect_ratio: 2,
+    lod_required_above_tris: 5000,
   },
   texture: {
     require_power_of_two: true,
@@ -30,6 +31,7 @@ export interface ConfigOverrides {
   checkScale?: boolean;
   allowUniformScale?: boolean;
   maxAspectRatio?: number;
+  lodRequiredAboveTris?: number;
   pow2?: boolean;
   maxTexVramMb?: number;
   maxVramMb?: number;
@@ -153,6 +155,9 @@ export function loadConfig(options: {
       if (typeof toml.mesh.check_non_uniform_scale === 'boolean') config.mesh.check_non_uniform_scale = toml.mesh.check_non_uniform_scale;
       if (typeof toml.mesh.allow_uniform_scale === 'boolean') config.mesh.allow_uniform_scale = toml.mesh.allow_uniform_scale;
       if (typeof toml.mesh.max_aspect_ratio === 'number') config.mesh.max_aspect_ratio = toml.mesh.max_aspect_ratio;
+      if (typeof toml.mesh.lod_required_above_tris === 'number') {
+        config.mesh.lod_required_above_tris = toml.mesh.lod_required_above_tris;
+      }
     }
     if (toml.texture) {
       if (typeof toml.texture.require_power_of_two === 'boolean') {
@@ -179,6 +184,9 @@ export function loadConfig(options: {
     if (ov.checkScale !== undefined) config.mesh.check_non_uniform_scale = ov.checkScale;
     if (ov.allowUniformScale !== undefined) config.mesh.allow_uniform_scale = ov.allowUniformScale;
     if (ov.maxAspectRatio !== undefined) config.mesh.max_aspect_ratio = ov.maxAspectRatio;
+    if (ov.lodRequiredAboveTris !== undefined) {
+      config.mesh.lod_required_above_tris = ov.lodRequiredAboveTris;
+    }
     if (ov.pow2 !== undefined) config.texture.require_power_of_two = ov.pow2;
     if (ov.maxTexVramMb !== undefined) config.texture.max_vram_mb_per_asset = ov.maxTexVramMb;
     if (ov.maxVramMb !== undefined) config.texture.max_total_vram_mb = ov.maxVramMb;
@@ -241,6 +249,9 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
         break;
       case '--max-aspect-ratio':
         overrides.maxAspectRatio = parseNumberFlag(arg, argv[++idx]);
+        break;
+      case '--lod-required-above-tris':
+        overrides.lodRequiredAboveTris = parseNumberFlag(arg, argv[++idx]);
         break;
       case '--pow2':
         overrides.pow2 = true;
